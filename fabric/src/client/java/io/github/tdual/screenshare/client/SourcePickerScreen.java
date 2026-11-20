@@ -213,7 +213,7 @@ final class SourcePickerScreen extends Screen {
     // Executor thread.
     private void loadSources() {
         try {
-            capturer = ScreenCapturer.forCurrentOs();
+            capturer = ScreenCapturer.forCurrentOs(config.capture);
             List<CaptureSource> found = capturer.list();
             minecraft.execute(() -> {
                 if (closed) {
@@ -244,7 +244,7 @@ final class SourcePickerScreen extends Screen {
             return;
         }
         try {
-            BufferedImage img = FrameEncoder.scale(capturer.capture(source), PREVIEW_MAX_WIDTH);
+            BufferedImage img = FrameEncoder.scale(capturer.capture(source, PREVIEW_MAX_WIDTH), PREVIEW_MAX_WIDTH);
             NativeImage pixels = Viewer.toNativeImage(img);
             minecraft.execute(() -> showPreview(source, pixels));
         } catch (Exception e) {

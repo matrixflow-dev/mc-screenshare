@@ -1,6 +1,9 @@
 package io.github.tdual.screenshare.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.onvoid.webrtc.media.FourCC;
+import dev.onvoid.webrtc.media.video.VideoBufferConverter;
+import dev.onvoid.webrtc.media.video.VideoFrame;
 import io.github.tdual.screenshare.net.FrameDownPayload;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -10,14 +13,17 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import org.lwjgl.system.MemoryUtil;
 
 /**
  * Receives frames, decodes them off the render thread and keeps the newest one as a texture.
  * Only one sharer is shown at a time: the first one whose frame arrives, until that person stops.
+ * Frames come as JPEG chunks through the server, or as video over a direct WebRTC connection once one is up.
  */
 final class Viewer {
     static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath("screenshare", "view");
@@ -30,16 +36,25 @@ final class Viewer {
     private final AtomicBoolean decoding = new AtomicBoolean();
     private final Map<UUID, FrameAssembler> assemblers = new HashMap<>();
 
-    private UUID shownSharer;
+    /** Told on the client thread when we start showing someone, so a direct connection can be requested. */
+    private final Consumer<UUID> onShown;
+
+    // Written on the client thread; read by WebRTC's thread too.
+    private volatile UUID shownSharer;
+    private volatile boolean direct;
     private String shownName = "";
     private DynamicTexture texture;
     private int width;
     private int height;
     private int selfTestFrames;
 
+    Viewer(Consumer<UUID> onShown) {
+        this.onShown = onShown;
+    }
+
     /** Called on the client thread. */
     void onChunk(FrameDownPayload p) {
-        if (shownSharer != null && !shownSharer.equals(p.sharer())) {
+        if (shownSharer != null && !shownSharer.equals(p.sharer()) || direct) {
             return;
         }
         byte[] jpeg = assemblers.computeIfAbsent(p.sharer(), k -> new FrameAssembler()).accept(p.chunk());
@@ -49,6 +64,7 @@ final class Viewer {
         if (shownSharer == null) {
             shownSharer = p.sharer();
             shownName = p.sharerName();
+            onShown.accept(shownSharer);
         }
         // Skip frames while the previous one is still being decoded; we only ever want the newest.
         if (!decoding.compareAndSet(false, true)) {
@@ -66,6 +82,42 @@ final class Viewer {
         });
     }
 
+    /**
+     * Called on a WebRTC thread with a decoded frame from a direct connection; releases it.
+     * Converts straight into a texture image, the same way JPEG frames are decoded on the decoder thread.
+     */
+    void onDirectFrame(UUID sharer, VideoFrame frame) {
+        try {
+            if (!sharer.equals(shownSharer) || !decoding.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                int w = frame.buffer.getWidth();
+                int h = frame.buffer.getHeight();
+                NativeImage img = new NativeImage(w, h, false);
+                // NativeImage holds RGBA bytes, which libyuv calls "ABGR".
+                VideoBufferConverter.convertFromI420(frame.buffer, MemoryUtil.memByteBuffer(img.getPointer(), w * h * 4), FourCC.ABGR);
+                Minecraft.getInstance().execute(() -> upload(img));
+            } catch (Exception e) {
+                ScreenShareClient.LOG.warn("could not convert a direct frame", e);
+            } finally {
+                decoding.set(false);
+            }
+        } finally {
+            frame.release();
+        }
+    }
+
+    /** Called on the client thread: frames now come directly, so ignore the relay's (or the reverse). */
+    void setDirect(boolean direct) {
+        this.direct = direct;
+        assemblers.clear();
+    }
+
+    boolean isDirect() {
+        return direct;
+    }
+
     /** Called on the client thread when a sharer stops or leaves. */
     void onSharerStopped(UUID sharer) {
         assemblers.remove(sharer);
@@ -76,6 +128,7 @@ final class Viewer {
 
     void clear() {
         shownSharer = null;
+        direct = false;
         shownName = "";
         assemblers.clear();
         if (texture != null) {
@@ -94,6 +147,10 @@ final class Viewer {
 
     int height() {
         return height;
+    }
+
+    UUID shownSharer() {
+        return shownSharer;
     }
 
     String shownName() {

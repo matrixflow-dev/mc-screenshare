@@ -25,6 +25,9 @@ public final class FrameEncoder {
     public static BufferedImage scale(BufferedImage src, int maxWidth) {
         int w = src.getWidth();
         int h = src.getHeight();
+        if (w <= maxWidth && src.getType() == BufferedImage.TYPE_INT_RGB) {
+            return src; // already scaled by the capturer
+        }
         if (w > maxWidth) {
             h = Math.max(1, Math.round(h * (maxWidth / (float) w)));
             w = maxWidth;

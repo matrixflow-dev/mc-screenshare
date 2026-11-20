@@ -63,7 +63,8 @@ final class ViewOverlay implements HudElement {
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
         g.blit(RenderPipelines.GUI_TEXTURED, Viewer.TEXTURE_ID, x, y, 0, 0, w, h,
                 viewer.width(), viewer.height(), viewer.width(), viewer.height());
-        Component label = Component.translatable("screenshare.hud.label", viewer.shownName());
+        Component label = Component.translatable(viewer.isDirect() ? "screenshare.hud.label_direct" : "screenshare.hud.label",
+                viewer.shownName());
         g.text(mc.font, label, x, y + h + 2, 0xFFFFFFFF, true);
     }
 }

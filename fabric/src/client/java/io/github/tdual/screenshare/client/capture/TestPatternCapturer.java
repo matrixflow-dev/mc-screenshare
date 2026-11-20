@@ -17,6 +17,11 @@ final class TestPatternCapturer implements ScreenCapturer {
     }
 
     @Override
+    public String method() {
+        return "testpattern";
+    }
+
+    @Override
     public BufferedImage capture(CaptureSource source) {
         BufferedImage img = new BufferedImage(1600, 900, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();

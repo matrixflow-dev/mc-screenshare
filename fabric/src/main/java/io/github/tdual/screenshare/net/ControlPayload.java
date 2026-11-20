@@ -12,6 +12,10 @@ public record ControlPayload(int op, String target) implements CustomPacketPaylo
     public static final int STOP_SHARING = 1;
     public static final int WATCH = 2;
     public static final int UNWATCH = 3;
+    /** We now get {@code target} (a sharer UUID) directly over WebRTC; the server stops relaying its frames to us. */
+    public static final int DIRECT_ON = 4;
+    /** The direct connection to {@code target} ended; relay its frames again. */
+    public static final int DIRECT_OFF = 5;
 
     public static final Type<ControlPayload> TYPE = new Type<>(Channels.CONTROL);
     public static final StreamCodec<FriendlyByteBuf, ControlPayload> CODEC = StreamCodec.of(

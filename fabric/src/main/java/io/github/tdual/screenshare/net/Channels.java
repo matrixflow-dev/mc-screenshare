@@ -9,6 +9,7 @@ public final class Channels {
     public static final Identifier FRAME_DOWN = Identifier.fromNamespaceAndPath(NAMESPACE, "frame_down");
     public static final Identifier CONTROL = Identifier.fromNamespaceAndPath(NAMESPACE, "control");
     public static final Identifier STATE = Identifier.fromNamespaceAndPath(NAMESPACE, "state");
+    public static final Identifier SIGNAL = Identifier.fromNamespaceAndPath(NAMESPACE, "signal");
 
     private Channels() {}
 }
