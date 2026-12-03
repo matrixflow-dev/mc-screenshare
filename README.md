@@ -58,7 +58,8 @@ When both clients can reach each other, the screen also goes straight from the s
 The video is VP8 from libwebrtc ([webrtc-java](https://github.com/devopvoid/webrtc-java) 1.0.0, bundled with native libraries for Windows x64, macOS x64/arm64 and Linux x64, which makes the mod jar about 37 MB).
 It is tuned for screens: resolution is kept and the frame rate drops when bandwidth is short.
 A 1280x720 slide measured about 0.3–0.4 Mbit/s at 15 fps; a screen where everything moves, about 2.3 Mbit/s.
-The sharer keeps sending JPEGs to the server at `fps`, so new watchers find the share and anyone without a direct connection can still watch.
+The sharer sends JPEGs to the server at `fps` only while someone watches through it. The plugin tells the sharer when nobody does (no watchers, or every watcher connected directly); the sharer then stops uploading and sends a small keepalive every 3 seconds so the share does not time out. When someone starts watching or a direct connection drops, the plugin says so and JPEGs resume at once.
+This works between a 0.2.0 sharer and a 0.2.0 plugin; older plugins never send the notice, and older clients never receive it, so they keep sending JPEGs as before.
 
 Direct connections expose each player's IP addresses to the other, which is fine inside one company but worth knowing. Set `direct=false` to turn them off.
 
@@ -136,7 +137,7 @@ On AWS (about $0.114/GB out of Tokyo) that is around $0.05 per watcher-hour. Rai
 | Item | State |
 |---|---|
 | Send → relay → receive → draw | Tested on macOS with a local Paper 26.3 server and a generated test pattern (screenshot above) |
-| Paper plugin logic | 13 unit tests (`paper/src/test`), including signal forwarding rules |
+| Paper plugin logic | 15 unit tests (`paper/src/test`), including signal forwarding rules and pausing the relay |
 | Direct connection, sharer and watcher code | Tested outside Minecraft on Linux: request to first frame 0.4 s, every frame delivered, falls back to the relay when sharing stops |
 | Direct connection inside Minecraft, and between two PCs on different networks | Not yet tested; same LAN worked with the standalone test in `poc/webrtc` (on the `poc/webrtc` branch) |
 | Real desktop capture on macOS | Not yet tested (the development terminal lacked Screen Recording permission) |

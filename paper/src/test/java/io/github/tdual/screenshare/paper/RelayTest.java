@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -102,6 +103,30 @@ class RelayTest {
         assertEquals(List.of(carol.id()), r.recipients(alice, List.of(alice, bob, carol)));
         r.directOff(bob.id(), alice.id());
         assertEquals(List.of(bob.id(), carol.id()), r.recipients(alice, List.of(alice, bob, carol)));
+    }
+
+    @Test
+    void sharerIsToldWhenNobodyNeedsTheRelay() {
+        Relay r = new Relay(3, 600, 10);
+        List<Relay.Player> online = List.of(alice, bob);
+        r.onChunk(alice, 10, 0);
+        assertEquals(Map.of(alice.id(), false), r.relayNeedChanges(online)); // nobody watching
+        r.watch(bob.id(), "");
+        assertEquals(Map.of(alice.id(), true), r.relayNeedChanges(online));
+        assertEquals(Map.of(), r.relayNeedChanges(online)); // unchanged: not repeated
+        r.directOn(bob.id(), alice.id());
+        assertEquals(Map.of(alice.id(), false), r.relayNeedChanges(online)); // bob gets it directly
+        r.directOff(bob.id(), alice.id());
+        assertEquals(Map.of(alice.id(), true), r.relayNeedChanges(online));
+    }
+
+    @Test
+    void keepAliveKeepsAQuietShare() {
+        Relay r = new Relay(3, 600, 10);
+        r.onChunk(alice, 10, 0);
+        r.keepAlive(alice.id(), 8_000);
+        assertEquals(List.of(), r.expire(15_000));
+        assertEquals(List.of(alice), r.expire(18_001));
     }
 
     @Test

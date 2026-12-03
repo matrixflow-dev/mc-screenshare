@@ -21,11 +21,16 @@ final class Relay {
     private static final class Share {
         final String name;
         long lastFrameMillis;
+        /** Last frame or keepalive; a share without either for the idle timeout has ended. */
+        long lastSeenMillis;
         double allowanceBytes;
+        /** Whether anyone needed this share relayed when the sharer was last told; null before the first time. */
+        Boolean relayNeeded;
 
         Share(String name, long now, double capacity) {
             this.name = name;
             this.lastFrameMillis = now;
+            this.lastSeenMillis = now;
             this.allowanceBytes = capacity;
         }
     }
@@ -65,6 +70,7 @@ final class Relay {
         }
         s.allowanceBytes = Math.min(burstBytes, s.allowanceBytes + (now - s.lastFrameMillis) * bytesPerMilli);
         s.lastFrameMillis = now;
+        s.lastSeenMillis = now;
         if (s.allowanceBytes < bytes) {
             return started ? FrameResult.STARTED : FrameResult.RATE_LIMITED;
         }
@@ -87,6 +93,30 @@ final class Relay {
             }
         }
         return out;
+    }
+
+    /** A sharer that sends no frames because nobody needs them is still there. */
+    void keepAlive(UUID sharer, long now) {
+        Share s = shares.get(sharer);
+        if (s != null) {
+            s.lastSeenMillis = now;
+        }
+    }
+
+    /**
+     * Sharers whose "does anyone need my frames through the server" answer changed since the last call (every sharer
+     * the first time), with the new answer. A sharer told {@code false} only captures for its direct watchers.
+     */
+    Map<UUID, Boolean> relayNeedChanges(Iterable<Player> online) {
+        Map<UUID, Boolean> changed = new HashMap<>();
+        shares.forEach((id, s) -> {
+            boolean needed = !recipients(new Player(id, s.name), online).isEmpty();
+            if (s.relayNeeded == null || s.relayNeeded != needed) {
+                s.relayNeeded = needed;
+                changed.put(id, needed);
+            }
+        });
+        return changed;
     }
 
     void watch(UUID watcher, String target) {
@@ -148,7 +178,7 @@ final class Relay {
         Iterator<Map.Entry<UUID, Share>> it = shares.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, Share> e = it.next();
-            if (now - e.getValue().lastFrameMillis > idleTimeoutMillis) {
+            if (now - e.getValue().lastSeenMillis > idleTimeoutMillis) {
                 ended.add(new Player(e.getKey(), e.getValue().name));
                 it.remove();
                 direct.values().forEach(set -> set.remove(e.getKey()));

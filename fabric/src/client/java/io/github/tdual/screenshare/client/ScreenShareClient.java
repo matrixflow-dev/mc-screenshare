@@ -204,11 +204,15 @@ public class ScreenShareClient implements ClientModInitializer {
     private void onState(StatePayload p) {
         Minecraft mc = Minecraft.getInstance();
         boolean self = mc.player != null && mc.player.getUUID().equals(p.sharer());
-        if (p.op() == StatePayload.STARTED) {
+        if (p.op() == StatePayload.RELAY_ON || p.op() == StatePayload.RELAY_OFF) {
+            if (self) {
+                sharer.setRelayNeeded(p.op() == StatePayload.RELAY_ON);
+            }
+        } else if (p.op() == StatePayload.STARTED) {
             if (!self) {
                 say(Component.translatable("screenshare.state.started", p.sharerName(), viewKey.getTranslatedKeyMessage()));
             }
-        } else {
+        } else if (p.op() == StatePayload.STOPPED) {
             if (p.sharer().equals(viewer.shownSharer())) {
                 directReceiver.close();
             }
@@ -270,7 +274,8 @@ public class ScreenShareClient implements ClientModInitializer {
             sharing = CompletableFuture.completedFuture(List.of(Component.translatable("screenshare.status.sharing.off")));
         } else {
             Component header = Component.translatable("screenshare.status.sharing.on",
-                    Component.translatable("screenshare.status.capture." + method));
+                    Component.translatable("screenshare.status.capture." + method),
+                    Component.translatable(sharer.isRelayNeeded() ? "screenshare.status.relay.on" : "screenshare.status.relay.off"));
             sharing = directSender.describe().thenApply(routes -> {
                 List<Component> out = new ArrayList<>(List.of(header));
                 if (routes.isEmpty()) {

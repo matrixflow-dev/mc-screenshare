@@ -32,15 +32,17 @@
   "screenshare.status.webrtc.unavailable": "WebRTC: この PC では読み込めなかった（サーバー経由のみ）",
   "screenshare.status.webrtc.disabled": "WebRTC: オフ（設定で direct=false）",
   "screenshare.status.sharing.off": "共有: していない",
-  "screenshare.status.sharing.on": "共有: 中（キャプチャ: %s）",
+  "screenshare.status.sharing.on": "共有: 中（キャプチャ: %s、%s）",
   "screenshare.status.capture.native": "組み込みキャプチャ",
   "screenshare.status.capture.command": "従来のコマンド方式",
   "screenshare.status.capture.testpattern": "テスト模様",
   "screenshare.status.direct_peer": "  %s さんへ直接: %s",
   "screenshare.status.direct_none": "  直接つながっている人はいません",
-  "screenshare.status.relay_note": "  （サーバー経由で見ている人は、ここからはわかりません）",
+  "screenshare.status.relay_note": "  （サーバー経由で見ている人が誰かは、ここからはわかりません）",
   "screenshare.status.watching.off": "視聴: していない",
   "screenshare.status.watching.waiting": "視聴: 共有された画面を待っています",
   "screenshare.status.watching.relay": "視聴: %s さんの画面をサーバー経由で",
-  "screenshare.status.watching.direct": "視聴: %s さんの画面を直接: %s"
+  "screenshare.status.watching.direct": "視聴: %s さんの画面を直接: %s",
+  "screenshare.status.relay.on": "サーバー経由で見ている人あり、サーバーへ送信中",
+  "screenshare.status.relay.off": "サーバーへの送信は停止中（サーバー経由で見ている人なし）"
 }

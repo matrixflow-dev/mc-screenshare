@@ -30,6 +30,8 @@ final class Wire {
     static final int OP_DIRECT_ON = 4;
     /** The direct connection ended; relay frames again. Target: sharer UUID. */
     static final int OP_DIRECT_OFF = 5;
+    /** A sharer that is not sending frames (nobody needs the relay) is still sharing. */
+    static final int OP_KEEPALIVE = 6;
 
     static final int SIGNAL_HELLO = 1;
     static final int SIGNAL_OFFER = 2;
@@ -40,6 +42,12 @@ final class Wire {
 
     static final int STATE_STOPPED = 0;
     static final int STATE_STARTED = 1;
+    /**
+     * Sent only to the sharer: someone needs (2) or nobody needs (3) its frames through the server. Only clients
+     * listening on {@link #SIGNAL} get these; 0.1.0 clients read any unknown op as "stopped".
+     */
+    static final int STATE_RELAY_ON = 2;
+    static final int STATE_RELAY_OFF = 3;
 
     private Wire() {}
 

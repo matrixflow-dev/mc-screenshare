@@ -32,15 +32,17 @@
   "screenshare.status.webrtc.unavailable": "WebRTC: could not be loaded on this PC (server relay only)",
   "screenshare.status.webrtc.disabled": "WebRTC: off (direct=false in the config)",
   "screenshare.status.sharing.off": "Sharing: no",
-  "screenshare.status.sharing.on": "Sharing: yes, captured with %s",
+  "screenshare.status.sharing.on": "Sharing: yes, captured with %s; %s",
   "screenshare.status.capture.native": "built-in capture",
   "screenshare.status.capture.command": "screenshot tools (old method)",
   "screenshare.status.capture.testpattern": "test pattern",
   "screenshare.status.direct_peer": "  Direct to %s: %s",
   "screenshare.status.direct_none": "  No one is connected directly",
-  "screenshare.status.relay_note": "  (who watches through the server cannot be seen from here)",
+  "screenshare.status.relay_note": "  (the server only says whether anyone watches through it, not who)",
   "screenshare.status.watching.off": "Watching: no",
   "screenshare.status.watching.waiting": "Watching: waiting for a shared screen",
   "screenshare.status.watching.relay": "Watching: %s's screen through the server",
-  "screenshare.status.watching.direct": "Watching: %s's screen directly: %s"
+  "screenshare.status.watching.direct": "Watching: %s's screen directly: %s",
+  "screenshare.status.relay.on": "sending to the server for watchers there",
+  "screenshare.status.relay.off": "not sending to the server (nobody watches through it)"
 }

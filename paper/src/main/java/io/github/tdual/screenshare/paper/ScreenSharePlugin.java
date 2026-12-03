@@ -73,6 +73,7 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
             case STARTED -> {
                 getLogger().info(player.getName() + " started sharing");
                 broadcastState(Wire.STATE_STARTED, sharer.id(), sharer.name());
+                tellRelayNeeds();
             }
             case ACCEPTED -> {
             }
@@ -105,6 +106,7 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
                 }
             }
             case Wire.OP_UNWATCH -> relay.unwatch(player.getUniqueId());
+            case Wire.OP_KEEPALIVE -> relay.keepAlive(player.getUniqueId(), System.currentTimeMillis());
             case Wire.OP_DIRECT_ON, Wire.OP_DIRECT_OFF -> {
                 UUID sharer = Wire.uuid(c.target());
                 if (sharer == null) {
@@ -119,6 +121,22 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
             default -> {
             }
         }
+        tellRelayNeeds();
+    }
+
+    /**
+     * Tells each sharer whether anyone needs its frames through the server, so it can stop uploading while every
+     * watcher gets it directly (or nobody watches). Only clients new enough to understand it are told; older ones
+     * keep uploading as before.
+     */
+    private void tellRelayNeeds() {
+        relay.relayNeedChanges(online()).forEach((id, needed) -> {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.getListeningPluginChannels().contains(Wire.SIGNAL)) {
+                p.sendPluginMessage(this, Wire.STATE,
+                        Wire.state(needed ? Wire.STATE_RELAY_ON : Wire.STATE_RELAY_OFF, id, p.getName()));
+            }
+        });
     }
 
     /**
@@ -147,6 +165,7 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
         if (name != null) {
             broadcastState(Wire.STATE_STOPPED, id, name);
         }
+        tellRelayNeeds();
     }
 
     @Override

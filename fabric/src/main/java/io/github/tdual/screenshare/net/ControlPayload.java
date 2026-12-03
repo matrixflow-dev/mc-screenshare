@@ -16,6 +16,8 @@ public record ControlPayload(int op, String target) implements CustomPacketPaylo
     public static final int DIRECT_ON = 4;
     /** The direct connection to {@code target} ended; relay its frames again. */
     public static final int DIRECT_OFF = 5;
+    /** While not uploading frames (after {@link StatePayload#RELAY_OFF}): we are still sharing. */
+    public static final int KEEPALIVE = 6;
 
     public static final Type<ControlPayload> TYPE = new Type<>(Channels.CONTROL);
     public static final StreamCodec<FriendlyByteBuf, ControlPayload> CODEC = StreamCodec.of(
