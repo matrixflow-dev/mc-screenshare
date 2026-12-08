@@ -18,8 +18,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.Messenger;
 
 /**
- * Relays screen frames between players running the Screen Share client mod.
- * The server never decodes images; it checks the chunk header and forwards the bytes.
+ * Relays screen frames between players running the Screen Share client mod, and the WebRTC signals that let a
+ * sharer and a watcher connect directly instead. The server never decodes images; it checks headers and forwards bytes.
  */
 public final class ScreenSharePlugin extends JavaPlugin implements Listener {
     private static final long REJECT_NOTICE_INTERVAL_MILLIS = 10_000;
@@ -38,8 +38,10 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
         Messenger m = getServer().getMessenger();
         m.registerOutgoingPluginChannel(this, Wire.FRAME_DOWN);
         m.registerOutgoingPluginChannel(this, Wire.STATE);
+        m.registerOutgoingPluginChannel(this, Wire.SIGNAL);
         m.registerIncomingPluginChannel(this, Wire.FRAME_UP, (channel, player, msg) -> onChunk(player, msg));
         m.registerIncomingPluginChannel(this, Wire.CONTROL, (channel, player, msg) -> onControl(player, msg));
+        m.registerIncomingPluginChannel(this, Wire.SIGNAL, (channel, player, msg) -> onSignal(player, msg));
         getServer().getPluginManager().registerEvents(this, this);
 
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -71,6 +73,7 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
             case STARTED -> {
                 getLogger().info(player.getName() + " started sharing");
                 broadcastState(Wire.STATE_STARTED, sharer.id(), sharer.name());
+                tellRelayNeeds();
             }
             case ACCEPTED -> {
             }
@@ -103,9 +106,55 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
                 }
             }
             case Wire.OP_UNWATCH -> relay.unwatch(player.getUniqueId());
+            case Wire.OP_KEEPALIVE -> relay.keepAlive(player.getUniqueId(), System.currentTimeMillis());
+            case Wire.OP_DIRECT_ON, Wire.OP_DIRECT_OFF -> {
+                UUID sharer = Wire.uuid(c.target());
+                if (sharer == null) {
+                    return;
+                }
+                if (c.op() == Wire.OP_DIRECT_ON) {
+                    relay.directOn(player.getUniqueId(), sharer);
+                } else {
+                    relay.directOff(player.getUniqueId(), sharer);
+                }
+            }
             default -> {
             }
         }
+        tellRelayNeeds();
+    }
+
+    /**
+     * Tells each sharer whether anyone needs its frames through the server, so it can stop uploading while every
+     * watcher gets it directly (or nobody watches). Only clients new enough to understand it are told; older ones
+     * keep uploading as before.
+     */
+    private void tellRelayNeeds() {
+        relay.relayNeedChanges(online()).forEach((id, needed) -> {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.getListeningPluginChannels().contains(Wire.SIGNAL)) {
+                p.sendPluginMessage(this, Wire.STATE,
+                        Wire.state(needed ? Wire.STATE_RELAY_ON : Wire.STATE_RELAY_OFF, id, p.getName()));
+            }
+        });
+    }
+
+    /**
+     * Passes a WebRTC offer, answer or hello between a sharer and a watcher, so they can connect to each other directly.
+     * The server only checks who may talk to whom and how much; it never reads the SDP.
+     */
+    private void onSignal(Player player, byte[] msg) {
+        Wire.Signal s = Wire.signal(msg);
+        if (s == null) {
+            getLogger().warning("malformed signal from " + player.getName());
+            return;
+        }
+        Player to = Bukkit.getPlayer(s.peer());
+        if (to == null || !player.hasPermission("screenshare.watch") && !player.hasPermission("screenshare.share")
+                || !relay.allowSignal(player.getUniqueId(), to.getUniqueId(), System.currentTimeMillis())) {
+            return;
+        }
+        to.sendPluginMessage(this, Wire.SIGNAL, Wire.signal(player.getUniqueId(), s.kind(), s.data()));
     }
 
     @EventHandler
@@ -116,6 +165,7 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
         if (name != null) {
             broadcastState(Wire.STATE_STOPPED, id, name);
         }
+        tellRelayNeeds();
     }
 
     @Override

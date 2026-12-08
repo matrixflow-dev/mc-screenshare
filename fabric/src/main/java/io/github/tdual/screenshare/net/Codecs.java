@@ -41,7 +41,7 @@ final class Codecs {
     static byte[] readBytes(ByteBuf buf, int max) {
         int len = buf.readInt();
         if (len < 0 || len > max) {
-            throw new IllegalArgumentException("chunk too large: " + len);
+            throw new IllegalArgumentException("payload too large: " + len);
         }
         byte[] b = new byte[len];
         buf.readBytes(b);

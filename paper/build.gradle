@@ -1,9 +1,11 @@
 plugins {
     id 'java'
+    // ./gradlew runServer: downloads Paper and starts it with this plugin, for testing with fabric's runClient.
+    id 'xyz.jpenilla.run-paper' version '3.1.0'
 }
 
 group = 'io.github.tdual.screenshare'
-version = '0.1.0'
+version = '0.2.0'
 
 repositories {
     mavenCentral()
@@ -30,4 +32,28 @@ processResources {
 
 test {
     useJUnitPlatform()
+}
+
+// Development server in paper/run (git-ignored). Matches what fabric's runClient joins: 127.0.0.1:25566, offline mode.
+tasks.named('runServer') {
+    minecraftVersion '26.3'
+    doFirst {
+        def dir = file('run')
+        dir.mkdirs()
+        def props = new File(dir, 'server.properties')
+        if (!props.exists()) {
+            // Only written once; edit paper/run/server.properties freely afterwards.
+            props.text = '''\
+                server-port=25566
+                online-mode=false
+                enforce-secure-profile=false
+                white-list=false
+                difficulty=peaceful
+                spawn-protection=0
+                level-type=minecraft\\:flat
+                generate-structures=false
+                motd=mc-screenshare dev
+                '''.stripIndent()
+        }
+    }
 }

@@ -29,6 +29,18 @@ dependencies {
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// WebRTC (libwebrtc via JNI) for sending the screen directly to watchers. Bundled inside the mod jar with
+	// the native library for every platform we support; the pom's own platform dependency is not used.
+	implementation("dev.onvoid.webrtc:webrtc-java:${project.webrtc_version}") { transitive = false }
+	include("dev.onvoid.webrtc:webrtc-java:${project.webrtc_version}") { transitive = false }
+	for (platform in ['windows-x86_64', 'macos-aarch64', 'macos-x86_64', 'linux-x86_64']) {
+		include("dev.onvoid.webrtc:webrtc-java:${project.webrtc_version}:${platform}") { transitive = false }
+	}
+	// runClient needs this machine's native library on the classpath; included jars only exist inside the built jar.
+	def os = System.getProperty('os.name').toLowerCase()
+	def arch = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? 'aarch64' : 'x86_64'
+	runtimeOnly("dev.onvoid.webrtc:webrtc-java:${project.webrtc_version}:${os.contains('mac') ? 'macos' : os.contains('win') ? 'windows' : 'linux'}-${arch}") { transitive = false }
 }
 
 processResources {

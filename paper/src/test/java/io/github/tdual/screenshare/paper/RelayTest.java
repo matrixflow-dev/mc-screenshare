@@ -1,10 +1,14 @@
 package io.github.tdual.screenshare.paper;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -87,6 +91,83 @@ class RelayTest {
         Wire.Control c = Wire.control(b.array());
         assertEquals(Wire.OP_WATCH, c.op());
         assertEquals("bob", c.target());
+    }
+
+    @Test
+    void directWatcherIsNotRelayedTo() {
+        Relay r = new Relay(3, 600, 10);
+        r.onChunk(alice, 10, 0);
+        r.watch(bob.id(), "");
+        r.watch(carol.id(), "");
+        r.directOn(bob.id(), alice.id());
+        assertEquals(List.of(carol.id()), r.recipients(alice, List.of(alice, bob, carol)));
+        r.directOff(bob.id(), alice.id());
+        assertEquals(List.of(bob.id(), carol.id()), r.recipients(alice, List.of(alice, bob, carol)));
+    }
+
+    @Test
+    void sharerIsToldWhenNobodyNeedsTheRelay() {
+        Relay r = new Relay(3, 600, 10);
+        List<Relay.Player> online = List.of(alice, bob);
+        r.onChunk(alice, 10, 0);
+        assertEquals(Map.of(alice.id(), false), r.relayNeedChanges(online)); // nobody watching
+        r.watch(bob.id(), "");
+        assertEquals(Map.of(alice.id(), true), r.relayNeedChanges(online));
+        assertEquals(Map.of(), r.relayNeedChanges(online)); // unchanged: not repeated
+        r.directOn(bob.id(), alice.id());
+        assertEquals(Map.of(alice.id(), false), r.relayNeedChanges(online)); // bob gets it directly
+        r.directOff(bob.id(), alice.id());
+        assertEquals(Map.of(alice.id(), true), r.relayNeedChanges(online));
+    }
+
+    @Test
+    void keepAliveKeepsAQuietShare() {
+        Relay r = new Relay(3, 600, 10);
+        r.onChunk(alice, 10, 0);
+        r.keepAlive(alice.id(), 8_000);
+        assertEquals(List.of(), r.expire(15_000));
+        assertEquals(List.of(alice), r.expire(18_001));
+    }
+
+    @Test
+    void directIsForgottenWhenTheShareEnds() {
+        Relay r = new Relay(3, 600, 10);
+        r.directOn(bob.id(), alice.id());
+        r.onChunk(alice, 10, 0);
+        r.watch(bob.id(), "");
+        assertEquals(List.of(bob.id()), r.recipients(alice, List.of(bob)), "directOn before sharing is ignored");
+
+        r.directOn(bob.id(), alice.id());
+        r.stop(alice.id());
+        r.onChunk(alice, 10, 0); // shares again; bob's old WebRTC session is gone
+        assertEquals(List.of(bob.id()), r.recipients(alice, List.of(bob)));
+    }
+
+    @Test
+    void signalsNeedASharerAndAreRateLimited() {
+        Relay r = new Relay(3, 600, 10);
+        assertFalse(r.allowSignal(bob.id(), carol.id(), 0), "neither is sharing");
+        r.onChunk(alice, 10, 0);
+        assertTrue(r.allowSignal(bob.id(), alice.id(), 0));
+        assertTrue(r.allowSignal(alice.id(), bob.id(), 0));
+        assertFalse(r.allowSignal(alice.id(), alice.id(), 0), "not to yourself");
+        for (int i = 1; i < Relay.MAX_SIGNALS_PER_SECOND; i++) {
+            r.allowSignal(bob.id(), alice.id(), 500);
+        }
+        assertFalse(r.allowSignal(bob.id(), alice.id(), 999));
+        assertTrue(r.allowSignal(bob.id(), alice.id(), 1000), "new second");
+    }
+
+    @Test
+    void signalParsing() {
+        byte[] sdp = "v=0".getBytes();
+        Wire.Signal s = Wire.signal(Wire.signal(alice.id(), Wire.SIGNAL_OFFER, sdp));
+        assertEquals(alice.id(), s.peer());
+        assertEquals(Wire.SIGNAL_OFFER, s.kind());
+        assertArrayEquals(sdp, s.data());
+        assertNull(Wire.signal(Wire.signal(alice.id(), 9, sdp)), "unknown kind");
+        assertNull(Wire.signal(new byte[10]), "truncated");
+        assertNull(Wire.signal(Wire.signal(alice.id(), Wire.SIGNAL_OFFER, new byte[Wire.MAX_SIGNAL_DATA + 1])), "too large");
     }
 
     private static byte[] chunk(int index, int count, int w, int h, int declaredLen, int actualLen) {

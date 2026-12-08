@@ -18,7 +18,18 @@ public final class Config {
     public int maxWidth = 1280;
     /** JPEG quality, 0.0 to 1.0. */
     public float jpegQuality = 0.6f;
-    /** Which monitor to share, starting at 1. */
+    /** Send the screen straight to watchers over WebRTC when their PC can be reached; the server relay stays as fallback. */
+    public boolean direct = true;
+    /** Frames per second for watchers connected directly. Capturing is the limit, not the network. */
+    public int directFps = 10;
+    /** STUN server used to find a route through NAT for direct connections; empty to use local addresses only. */
+    public String stun = "stun:stun.l.google.com:19302";
+    /**
+     * How screens are captured: {@code auto} uses the capturer built into the WebRTC library and falls back to
+     * screenshot tools if it cannot start, {@code native} uses only the former, {@code command} only the latter.
+     */
+    public String capture = "auto";
+    /** Which monitor the picker selects first, starting at 1. Updated whenever a monitor is shared. */
     public int display = 1;
 
     public static Config load() {
@@ -35,6 +46,11 @@ public final class Config {
         c.maxWidth = (int) clamp(parse(p, "max_width", c.maxWidth), 320, 1920);
         c.jpegQuality = (float) clamp(parse(p, "jpeg_quality", c.jpegQuality), 0.1, 1.0);
         c.display = (int) clamp(parse(p, "display", c.display), 1, 16);
+        c.direct = Boolean.parseBoolean(p.getProperty("direct", Boolean.toString(c.direct)).trim());
+        c.directFps = (int) clamp(parse(p, "direct_fps", c.directFps), 1, 30);
+        c.stun = p.getProperty("stun", c.stun).trim();
+        String capture = p.getProperty("capture", c.capture).trim().toLowerCase();
+        c.capture = capture.equals("native") || capture.equals("command") ? capture : "auto";
         c.save();
         return c;
     }
@@ -45,8 +61,14 @@ public final class Config {
         p.setProperty("max_width", Integer.toString(maxWidth));
         p.setProperty("jpeg_quality", Float.toString(jpegQuality));
         p.setProperty("display", Integer.toString(display));
+        p.setProperty("direct", Boolean.toString(direct));
+        p.setProperty("direct_fps", Integer.toString(directFps));
+        p.setProperty("stun", stun);
+        p.setProperty("capture", capture);
         try (Writer w = Files.newBufferedWriter(FILE)) {
-            p.store(w, "Screen Share settings. fps: 0.2-5, max_width: 320-1920, jpeg_quality: 0.1-1.0, display: monitor number");
+            p.store(w, "Screen Share settings. fps: 0.2-5, max_width: 320-1920, jpeg_quality: 0.1-1.0, display: monitor selected first in the picker, "
+                    + "direct: true/false, direct_fps: 1-30, stun: STUN server URL or empty, "
+                    + "capture: auto/native/command (command = screenshot tools, the old method)");
         } catch (IOException e) {
             ScreenShareClient.LOG.warn("could not write {}", FILE, e);
         }
