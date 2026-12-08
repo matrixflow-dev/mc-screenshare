@@ -10,10 +10,12 @@ version = '0.2.0'
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://maven.maxhenkel.de/repository/public' }
 }
 
 dependencies {
     compileOnly 'io.papermc.paper:paper-api:26.3.build.249-stable'
+    compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.27'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -37,6 +39,9 @@ test {
 // Development server in paper/run (git-ignored). Matches what fabric's runClient joins: 127.0.0.1:25566, offline mode.
 tasks.named('runServer') {
     minecraftVersion '26.3'
+    downloadPlugins {
+        modrinth 'simple-voice-chat', 'bukkit-2.6.27'
+    }
     doFirst {
         def dir = file('run')
         dir.mkdirs()

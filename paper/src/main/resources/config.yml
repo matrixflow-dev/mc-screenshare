@@ -5,3 +5,14 @@ max-sharers: 3
 max-kilobytes-per-second: 600
 # A share ends when no frame has arrived for this many seconds.
 idle-timeout-seconds: 10
+
+rooms:
+  # Simple Voice Chat group type for rooms.
+  # isolated: people in a room hear only each other; normal: they also hear nearby people outside any room;
+  # open: and those people hear them too.
+  voice-group-type: isolated
+  # Limits for /room create <name>, which fills the space enclosed by walls and doors around you.
+  max-blocks: 20000
+  # How far a room (or a radius) may reach from where you stand, sideways and up/down.
+  max-distance: 48
+  max-height: 24
