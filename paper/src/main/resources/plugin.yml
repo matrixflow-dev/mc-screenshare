@@ -4,10 +4,15 @@ main: io.github.tdual.screenshare.paper.ScreenSharePlugin
 api-version: '26.3'
 description: Relays screen sharing between players who have the Screen Share client mod.
 author: Tdual
+# Simple Voice Chat is optional: with it, players in a /room talk only to each other.
+softdepend: [voicechat]
 commands:
   screenshare:
     description: List who is sharing, or stop someone's share.
     usage: /screenshare [list|stop <player>]
+  room:
+    description: Make rooms whose occupants talk only to each other in Simple Voice Chat.
+    usage: /room create <name> [radius] | delete <name> | list | here
 permissions:
   screenshare.share:
     description: Share your own screen.
@@ -17,4 +22,7 @@ permissions:
     default: true
   screenshare.admin:
     description: Stop other players' shares.
+    default: op
+  screenshare.room.manage:
+    description: Create and delete rooms.
     default: op

@@ -1,5 +1,6 @@
 package io.github.tdual.screenshare.paper;
 
+import io.github.tdual.screenshare.paper.room.RoomFeature;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +44,11 @@ public final class ScreenSharePlugin extends JavaPlugin implements Listener {
         m.registerIncomingPluginChannel(this, Wire.CONTROL, (channel, player, msg) -> onControl(player, msg));
         m.registerIncomingPluginChannel(this, Wire.SIGNAL, (channel, player, msg) -> onSignal(player, msg));
         getServer().getPluginManager().registerEvents(this, this);
+
+        RoomFeature rooms = new RoomFeature(this);
+        rooms.enable();
+        getCommand("room").setExecutor(rooms);
+        getCommand("room").setTabCompleter(rooms);
 
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             for (Relay.Player ended : relay.expire(System.currentTimeMillis())) {

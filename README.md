@@ -79,7 +79,14 @@ A `plugins/ScreenShare/config.yml` is created:
 | `max-kilobytes-per-second` | 600 | Upload limit per sharer; chunks above it are dropped |
 | `idle-timeout-seconds` | 10 | A share ends when no frame arrives for this long |
 
-Permissions: `screenshare.share` and `screenshare.watch` (everyone by default), `screenshare.admin` (ops).
+| `rooms.voice-group-type` | `isolated` | Voice group type for rooms (see [Rooms](#rooms-voice-chat)): `isolated`, `normal` or `open` |
+| `rooms.max-blocks` | 20000 | Largest enclosed room `/room create <name>` accepts |
+| `rooms.max-distance` | 48 | How far a room may reach sideways from where you stand (also the largest radius) |
+| `rooms.max-height` | 24 | How far a room may reach up or down |
+
+Permissions: `screenshare.share` and `screenshare.watch` (everyone by default), `screenshare.admin` and `screenshare.room.manage` (ops).
+
+[Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) is optional. With it installed (2.6.27 or later), rooms also split voice chat.
 
 ### Client
 
@@ -126,6 +133,23 @@ Client settings live in `config/screenshare.properties`:
 | `stun` | `stun:stun.l.google.com:19302` | STUN server for finding a route through NAT; empty to try local addresses only |
 | `capture` | `auto` | `auto` (built-in capturer, screenshot tools if it fails), `native`, or `command` (screenshot tools only) |
 
+## Rooms (voice chat)
+
+A room is a part of the world whose occupants talk only to each other in Simple Voice Chat, like a meeting room.
+
+| Action | Command |
+|---|---|
+| Make the space enclosed by walls, floor, ceiling and doors around you a room (ops) | `/room create <name>` |
+| Make everything within a radius of where you stand a room (ops) | `/room create <name> <radius>` |
+| Delete a room (ops) | `/room delete <name>` |
+| List rooms / show which room you are in | `/room list`, `/room here` |
+
+- `/room create <name>` spreads from where you stand through every block without collision. Doors, trapdoors and fence gates count as walls whether open or shut, so a room ends at its doors. If the space reaches open sky, or gets farther than `max-distance`/`max-height`, it is not closed and nothing is created (fill the gap, or use a radius).
+- Every half second, each player's position is checked. Entering a room shows its name above the hotbar and moves the player into the room's voice group; leaving moves them back to normal proximity chat. When rooms overlap, the smaller one wins.
+- Each room is a hidden Simple Voice Chat group with a random password: it is joined only by walking in. A player inside a room stays in its group (leaving it from the voice menu puts them back), and entering a room takes them out of their own group. Groups that are not rooms are left alone outside.
+- Within a room everyone hears everyone at the same volume, wherever they stand. Outside it, `isolated` (default) keeps the room and the rest of the world from hearing each other.
+- Rooms are saved in `plugins/ScreenShare/rooms.yml`. Without Simple Voice Chat, rooms still work but only show where you are.
+
 ## Bandwidth and cost
 
 Each frame is sent once by the sharer and once to every watcher.
@@ -137,7 +161,8 @@ On AWS (about $0.114/GB out of Tokyo) that is around $0.05 per watcher-hour. Rai
 | Item | State |
 |---|---|
 | Send → relay → receive → draw | Tested on macOS with a local Paper 26.3 server and a generated test pattern (screenshot above) |
-| Paper plugin logic | 15 unit tests (`paper/src/test`), including signal forwarding rules and pausing the relay |
+| Paper plugin logic | 21 unit tests (`paper/src/test`), including signal forwarding rules, pausing the relay, and finding enclosed rooms |
+| Rooms with Simple Voice Chat | The plugin starts with Simple Voice Chat 2.6.27 on the dev server and registers its rooms; joining and leaving groups in game not yet tested |
 | Direct connection, sharer and watcher code | Tested outside Minecraft on Linux: request to first frame 0.4 s, every frame delivered, falls back to the relay when sharing stops |
 | Direct connection inside Minecraft, and between two PCs on different networks | Not yet tested; same LAN worked with the standalone test in `poc/webrtc` (on the `poc/webrtc` branch) |
 | Real desktop capture on macOS | Not yet tested (the development terminal lacked Screen Recording permission) |
@@ -158,7 +183,7 @@ cd paper  && ./gradlew build   # paper/build/libs/screenshare-paper-<version>.ja
 GitHub Actions builds both on every pull request and push to `main`.
 Publishing a GitHub release tagged `v<version>` attaches both jars to it; the tag must match `version` in `fabric/gradle.properties` and `paper/build.gradle`.
 
-Development server: `cd paper && ./gradlew runServer` downloads Paper 26.3, builds the plugin and starts the server in `paper/run/` (git-ignored) on `127.0.0.1:25566` in offline mode, with a flat peaceful world.
+Development server: `cd paper && ./gradlew runServer` downloads Paper 26.3 and Simple Voice Chat, builds the plugin and starts the server in `paper/run/` (git-ignored) on `127.0.0.1:25566` in offline mode, with a flat peaceful world.
 The first run stops at the Minecraft EULA; read it, set `eula=true` in `paper/run/eula.txt` and run again. `server.properties` is written only when missing, so later edits are kept. Type `stop` in the console to shut it down; after changing the plugin, stop and run `runServer` again.
 
 Self-test: with that server running, run `cd fabric && ./gradlew runClient`.
